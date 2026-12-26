@@ -1,0 +1,379 @@
+import yfinance as yf
+import pandas as pd
+
+# Stock symbol
+stock = "RELIANCE.NS"
+
+# Download stock data
+data = yf.download(stock, period="1y", interval="1d")
+
+# Display stock data
+print(data)
+
+# Save data in CSV file
+data.to_csv("stock_data.csv")
+
+print("Stock data downloaded successfully!")
+
+import plotly.graph_objects as go
+
+# Convert columns into simple names
+if isinstance(data.columns, pd.MultiIndex):
+    data.columns = data.columns.get_level_values(0)
+
+# Create chart
+fig = go.Figure(data=[go.Candlestick(
+    x=data.index,
+    open=data["Open"],
+    high=data["High"],
+    low=data["Low"],
+    close=data["Close"]
+)])
+
+fig.update_layout(
+    title="Reliance Stock Candlestick Chart",
+    xaxis_title="Date",
+    yaxis_title="Stock Price",
+    xaxis_rangeslider_visible=False
+)
+
+fig.show()
+print("STEP 8 STARTED")
+# STEP 9: Support and Resistance
+
+# Last 60 days of stock data
+recent_data = data.tail(60)
+
+# Calculate Support and Resistance
+support = recent_data["Low"].min()
+resistance = recent_data["High"].max()
+
+print("\n----- SUPPORT AND RESISTANCE -----")
+
+print("Support Level:", support)
+print("Resistance Level:", resistance)
+
+# Create chart
+fig = go.Figure(data=[go.Candlestick(
+    x=recent_data.index,
+    open=recent_data["Open"],
+    high=recent_data["High"],
+    low=recent_data["Low"],
+    close=recent_data["Close"]
+)])
+
+# Add Support Line
+fig.add_hline(
+    y=support,
+    line_dash="dash",
+    annotation_text="Support"
+)
+
+# Add Resistance Line
+fig.add_hline(
+    y=resistance,
+    line_dash="dash",
+    annotation_text="Resistance"
+)
+
+fig.update_layout(
+    title="Reliance Support and Resistance Analysis",
+    xaxis_title="Date",
+    yaxis_title="Stock Price (INR)",
+    xaxis_rangeslider_visible=False
+)
+
+fig.show()
+# STEP 10: Trendline Analysis
+
+import numpy as np
+
+# Last 60 days data
+recent_data = data.tail(60).copy()
+
+# Convert dates into numerical values
+x = np.arange(len(recent_data))
+
+# Closing prices
+y = recent_data["Close"].values
+
+# Calculate trendline
+slope, intercept = np.polyfit(x, y, 1)
+
+trendline = slope * x + intercept
+
+# Create chart
+fig = go.Figure()
+
+# Stock closing price
+fig.add_trace(go.Scatter(
+    x=recent_data.index,
+    y=y,
+    mode="lines",
+    name="Closing Price"
+))
+
+# Trendline
+fig.add_trace(go.Scatter(
+    x=recent_data.index,
+    y=trendline,
+    mode="lines",
+    name="Trendline"
+))
+
+fig.update_layout(
+    title="Reliance Stock Trendline Analysis",
+    xaxis_title="Date",
+    yaxis_title="Stock Price (INR)"
+)
+
+fig.show()
+
+# Display trend
+if slope > 0:
+    print("Trend: Upward Trend")
+elif slope < 0:
+    print("Trend: Downward Trend")
+else:
+    print("Trend: Sideways Trend")
+    # STEP 11: RSI Indicator
+
+# Calculate price changes
+delta = data["Close"].diff()
+
+# Separate gains and losses
+gain = delta.clip(lower=0)
+loss = -delta.clip(upper=0)
+
+# Calculate average gain and loss
+avg_gain = gain.rolling(window=14).mean()
+avg_loss = loss.rolling(window=14).mean()
+
+# Calculate RSI
+rs = avg_gain / avg_loss
+
+data["RSI"] = 100 - (100 / (1 + rs))
+
+# Display RSI
+print("\n----- RSI ANALYSIS -----")
+print(data[["Close", "RSI"]].tail(10))
+
+# Create RSI Chart
+fig = go.Figure()
+
+fig.add_trace(go.Scatter(
+    x=data.index,
+    y=data["RSI"],
+    mode="lines",
+    name="RSI"
+))
+
+# Overbought and Oversold levels
+fig.add_hline(y=70, line_dash="dash", annotation_text="Overbought (70)")
+fig.add_hline(y=30, line_dash="dash", annotation_text="Oversold (30)")
+
+fig.update_layout(
+    title="Reliance RSI Indicator",
+    xaxis_title="Date",
+    yaxis_title="RSI Value"
+)
+
+fig.show()
+# STEP 12: Moving Average
+
+# Calculate 50 Days Moving Average
+data["MA50"] = data["Close"].rolling(window=50).mean()
+
+# Calculate 200 Days Moving Average
+data["MA200"] = data["Close"].rolling(window=200).mean()
+
+# Display Moving Average
+print("\n----- MOVING AVERAGE ANALYSIS -----")
+
+print(data[["Close", "MA50", "MA200"]].tail(10))
+
+# Create Chart
+fig = go.Figure()
+
+# Closing Price
+fig.add_trace(go.Scatter(
+    x=data.index,
+    y=data["Close"],
+    mode="lines",
+    name="Closing Price"
+))
+
+# 50 Days Moving Average
+fig.add_trace(go.Scatter(
+    x=data.index,
+    y=data["MA50"],
+    mode="lines",
+    name="50 Days MA"
+))
+
+# 200 Days Moving Average
+fig.add_trace(go.Scatter(
+    x=data.index,
+    y=data["MA200"],
+    mode="lines",
+    name="200 Days MA"
+))
+
+fig.update_layout(
+    title="Reliance Moving Average Analysis",
+    xaxis_title="Date",
+    yaxis_title="Stock Price (INR)"
+)
+
+fig.show()
+# STEP 13: Entry and Exit Strategy
+
+# Generate Buy and Sell Signals
+
+data["Signal"] = "HOLD"
+
+# Buy Condition
+buy_condition = (
+    (data["MA50"] > data["MA200"]) &
+    (data["RSI"] < 70)
+)
+
+# Sell Condition
+sell_condition = (
+    (data["MA50"] < data["MA200"]) |
+    (data["RSI"] > 70)
+)
+
+data.loc[buy_condition, "Signal"] = "BUY"
+data.loc[sell_condition, "Signal"] = "SELL"
+
+# Display Results
+print("\n----- ENTRY AND EXIT ANALYSIS -----")
+
+print(data[["Close", "RSI", "MA50", "MA200", "Signal"]].tail(20))
+
+# Display latest signal
+print("\nLatest Signal:")
+print(data["Signal"].iloc[-1])
+# STEP 14: Risk Management
+
+# Get latest closing price
+entry_price = float(data["Close"].iloc[-1])
+
+# Calculate Stop Loss (2%)
+stop_loss = entry_price * 0.98
+
+# Calculate Target Price (4%)
+target_price = entry_price * 1.04
+
+# Calculate Risk and Reward
+risk = entry_price - stop_loss
+reward = target_price - entry_price
+
+# Risk Reward Ratio
+risk_reward_ratio = reward / risk
+
+# Display Results
+print("\n----- RISK MANAGEMENT -----")
+
+print("Entry Price:", round(entry_price, 2))
+print("Stop Loss:", round(stop_loss, 2))
+print("Target Price:", round(target_price, 2))
+print("Risk per Share:", round(risk, 2))
+print("Reward per Share:", round(reward, 2))
+
+print("Risk Reward Ratio: 1:", round(risk_reward_ratio, 2))
+# STEP 15: IPO Analysis
+
+print("\n----- IPO ANALYSIS -----")
+
+# Enter IPO Details
+company_name = input("Enter Company Name: ")
+
+issue_price = float(input("Enter IPO Issue Price: "))
+
+lot_size = int(input("Enter Lot Size: "))
+
+subscription = float(input("Enter Subscription Rate (times): "))
+
+revenue_growth = float(input("Enter Revenue Growth (%): "))
+
+profit_growth = float(input("Enter Profit Growth (%): "))
+
+# Calculate Investment
+investment = issue_price * lot_size
+
+print("\n----- IPO REPORT -----")
+
+print("Company Name:", company_name)
+print("Issue Price:", issue_price)
+print("Lot Size:", lot_size)
+print("Subscription:", subscription, "times")
+print("Revenue Growth:", revenue_growth, "%")
+print("Profit Growth:", profit_growth, "%")
+print("Investment Required:", investment)
+
+# Basic IPO Analysis
+if revenue_growth > 0 and profit_growth > 0 and subscription >= 1:
+    print("\nIPO Analysis: Positive Indicators")
+else:
+    print("\nIPO Analysis: Further Research Required")
+    # STEP 16: Trading Psychology
+
+print("\n----- TRADING PSYCHOLOGY -----")
+
+emotion = input(
+    "Enter your current emotion (Fear/Greed/Confidence): "
+).lower()
+
+plan = input(
+    "Are you following your trading plan? (Yes/No): "
+).lower()
+
+risk = input(
+    "Are you following risk management? (Yes/No): "
+).lower()
+
+print("\n----- PSYCHOLOGY REPORT -----")
+
+if emotion == "fear":
+    print("Advice: Avoid making decisions in panic.")
+
+elif emotion == "greed":
+    print("Advice: Avoid taking unnecessary risks.")
+
+elif emotion == "confidence":
+    print("Advice: Stay disciplined and follow your plan.")
+
+else:
+    print("Advice: Understand your emotions before making decisions.")
+
+if plan == "yes" and risk == "yes":
+    print("Discipline: Good")
+else:
+    print("Discipline: Needs Improvement")
+
+print("\nRemember: Control emotions and follow a proper trading plan.")
+# STEP 17: Circuit Breaker Analysis
+
+print("\n----- CIRCUIT BREAKER ANALYSIS -----")
+
+price_change = float(input("Enter Stock Price Change (%): "))
+
+if price_change >= 15 or price_change <= -15:
+    print("Circuit Breaker Level: 15%")
+    print("Trading may be halted as per applicable exchange rules.")
+
+elif price_change >= 10 or price_change <= -10:
+    print("Circuit Breaker Level: 10%")
+    print("High market movement detected.")
+
+elif price_change >= 5 or price_change <= -5:
+    print("Circuit Breaker Level: 5%")
+    print("Significant market movement detected.")
+
+else:
+    print("Normal Market Movement")
+    print("No sample circuit breaker threshold reached.")
+
+print("\nCircuit breakers help control extreme market movements.")
